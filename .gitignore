@@ -1,0 +1,19 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Never commit a credential, a key, or a local environment file. This repository is
+# public; anything added here is public the moment it is pushed, and remains reachable
+# in the history after it is deleted.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*-service-account*.json
+secrets/

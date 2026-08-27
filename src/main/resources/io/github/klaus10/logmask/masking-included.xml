@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A JSON console appender that redacts the three shapes of secret that leak most often.
+
+  Include it from your own logback.xml or logback-spring.xml:
+
+      <include resource="io/github/klaus10/logmask/masking-included.xml"/>
+      <root level="INFO">
+          <appender-ref ref="MASKED_JSON"/>
+      </root>
+
+  MaskingJsonGeneratorDecorator rewrites values as the JSON is generated, so it covers
+  the formatted message, the stack trace and every custom field alike. That is why it is
+  used here in preference to a message converter, which only ever sees the message.
+
+  Masking is a backstop. It removes what a log statement should not have been given in
+  the first place, and it can only remove shapes it recognises.
+-->
+<included>
+
+    <appender name="MASKED_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <shortenedLoggerNameLength>36</shortenedLoggerNameLength>
+
+            <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+                <defaultMask>[REDACTED]</defaultMask>
+
+                <valueMask>
+                    <value>\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b</value>
+                    <mask>[EMAIL_REDACTED]</mask>
+                </valueMask>
+
+                <valueMask>
+                    <value>\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}</value>
+                    <mask>[PASSWORD_HASH_REDACTED]</mask>
+                </valueMask>
+
+                <valueMask>
+                    <value>eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}</value>
+                    <mask>[TOKEN_REDACTED]</mask>
+                </valueMask>
+            </jsonGeneratorDecorator>
+        </encoder>
+    </appender>
+
+</included>

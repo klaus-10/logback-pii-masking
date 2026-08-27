@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A consumer of the shipped fragment, in the form the README documents. -->
+<configuration>
+    <include resource="io/github/klaus10/logmask/masking-included.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="MASKED_JSON"/>
+    </root>
+</configuration>

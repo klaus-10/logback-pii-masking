@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Shaped like a Spring Boot logback-spring.xml: the appender that production uses sits
+  inside a <springProfile>, and a <springProperty> supplies a custom field. Plain Joran
+  understands neither, which is what LogbackConfigProbe.forSpringBootConfig works around.
+-->
+<configuration>
+    <springProperty name="env" source="service.environment" defaultValue="local"/>
+
+    <include resource="io/github/klaus10/logmask/masking-included.xml"/>
+
+    <appender name="PLAIN_TEXT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%m%n</pattern>
+        </encoder>
+    </appender>
+
+    <springProfile name="local,test">
+        <root level="INFO">
+            <appender-ref ref="PLAIN_TEXT"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="MASKED_JSON"/>
+        </root>
+    </springProfile>
+</configuration>
