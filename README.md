@@ -1,7 +1,9 @@
 # logback-pii-masking
 
-Redact e-mail addresses, bcrypt hashes and JWTs from Logback's JSON output — and, the
-part that matters, **test that your real config file actually does it**.
+Redact tokens, API keys, password hashes and personal data from Logback's JSON output —
+and, the part that matters, **test that your real config file actually does it**.
+
+36 value patterns across 5 tiers, ~50 field names, 83 tests.
 
 Java 21 · Logback 1.5 · logstash-logback-encoder 8.0 · Apache-2.0
 
@@ -42,7 +44,9 @@ everything else, including the encoder under test, untouched. A four-argument ov
 rewrites an `appender-ref` for the case where the appender you want is nested inside a
 wrapping one (an async appender, an OpenTelemetry MDC bridge).
 
-## Using the shipped appender
+## Using it
+
+One line, with the default tiers:
 
 ```xml
 <include resource="io/github/klaus10/logmask/masking-included.xml"/>
@@ -52,27 +56,80 @@ wrapping one (an async appender, an OpenTelemetry MDC bridge).
 </root>
 ```
 
-It uses `MaskingJsonGeneratorDecorator`, which rewrites values as the JSON is generated —
-so it covers the formatted message, the stack trace and every custom field alike. A
-message converter only ever sees the message.
+Or on your own appender, choosing tiers and adding your own rules:
 
-Patterns are exposed as constants in `MaskingPatterns` for reuse, and a test in this repo
-fails if they drift from the XML.
+```xml
+<encoder class="net.logstash.logback.encoder.LogstashEncoder">
+    <jsonGeneratorDecorator class="io.github.klaus10.logmask.PiiMaskingDecorator">
+        <tier>CREDENTIALS</tier>
+        <tier>VENDOR_KEYS</tier>
+        <tier>PERSONAL</tier>
+        <tier>FINANCIAL</tier>
+        <path>myOwnSensitiveField</path>
+        <valueMask>
+            <value>PATIENT-[0-9]{6}</value>
+            <mask>[PATIENT_REDACTED]</mask>
+        </valueMask>
+    </jsonGeneratorDecorator>
+</encoder>
+```
 
-| pattern | mask |
-|---|---|
-| e-mail address | `[EMAIL_REDACTED]` |
-| bcrypt hash (`$2a$`/`$2b$`/`$2y$`, cost, 53 chars) | `[PASSWORD_HASH_REDACTED]` |
-| JWT (three base64url segments) | `[TOKEN_REDACTED]` |
+Naming any tier replaces the defaults rather than adding to them. A misspelled tier is
+reported as an ERROR in logback's status output rather than silently disabling itself.
 
-Identifiers are deliberately left alone. An over-broad rule gets switched off the first
-time somebody has to debug with it on, and then nothing is masked at all.
+## Tiers
+
+| tier | default | covers |
+|---|---|---|
+| `CREDENTIALS` | **on** | JWTs, bcrypt and the modular-crypt-format hashes (argon2, scrypt, PBKDF2, sha-crypt), PEM private key blocks, Basic and Bearer headers, credentials embedded in URLs, `password=` in connection strings |
+| `VENDOR_KEYS` | **on** | AWS, GitHub, GitLab, Grafana Cloud, Slack, Stripe, Google, SendGrid, Twilio, npm, PyPI, Mailgun, Telegram, and the `sk-` family used by OpenAI and Anthropic |
+| `PERSONAL` | **on** | e-mail addresses, E.164 phone numbers, US SSNs, Italian codice fiscale |
+| `FINANCIAL` | off | payment card numbers (Visa, Mastercard, Amex, Discover), IBANs |
+| `NETWORK` | off | IPv4, IPv6, MAC addresses |
+
+`FINANCIAL` is off because a regex cannot check a Luhn digit: a 16-digit domain identifier
+beginning with a 4 is indistinguishable from a Visa number and will be masked. There is a
+test asserting exactly that, so the cost is visible before you enable it.
+
+`NETWORK` is off for a different reason. Source addresses are usually the first thing
+somebody needs during an incident, and a team that cannot correlate a request to an IP
+tends to switch masking off entirely — losing every other tier with it.
+
+### Field names come first
+
+Before any pattern runs, about 50 common field names — `password`, `token`, `apiKey`,
+`authorization`, `cvv`, `ssn`, `dateOfBirth` and so on — are masked **by name**, at any
+depth. That mechanism has no false positives at all and, per the upstream docs, costs far
+less than matching by value: a field called `password` is redacted without any regex
+having to recognise what is inside it.
+
+It catches what no pattern can. `hunter2` has no structure; nothing in the pattern set
+will ever match it. Its field name is the only thing that saves it.
+
+Turn it off with `<maskCommonFieldNames>false</maskCommonFieldNames>`.
+
+### What keeps a set this large usable
+
+`FalsePositiveCorpusTest` runs ordinary log lines — UUIDs, trace ids, ISO timestamps,
+semver, git SHAs, stack frames, SQL, file paths, and prose beginning "Basic
+authentication…" — through **every tier at once** and asserts nothing is touched.
+
+That test is the reason the set can grow. A rule broad enough to catch one more secret is
+usually also broad enough to eat something an operator needs, and the result of that is
+never a careful narrowing — it is somebody disabling masking mid-incident and never
+re-enabling it. Three patterns here carry an explicit digit-lookahead purely so they stop
+matching English: without it, `Basic authentication failed` and a service named
+`sk-scheduler-integration-test` both get redacted.
+
+If a secret and an ordinary identifier cannot be told apart by shape, it does not get a
+pattern. It gets a field name.
 
 ## This is a backstop, not a control
 
-It catches the three shapes that leak when something logs an object whole — a domain
-record with a `toString()`, an entity dumped at DEBUG. It cannot catch a name, an address,
-a date of birth, a free-text note, or any identifier it has no pattern for.
+It catches things with a recognisable shape: a token, a key, a hash, a card number. It
+cannot catch a person's name, a street address, a diagnosis or a free-text note — those
+look exactly like ordinary prose, and a pattern loose enough to match them would redact
+the whole line. Masking by field name closes part of that gap; nothing closes all of it.
 
 Do not hand personal data to a log statement and rely on this to remove it. Fix the log
 statement. This is what stands between you and the next one somebody adds.

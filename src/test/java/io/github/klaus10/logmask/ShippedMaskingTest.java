@@ -33,7 +33,7 @@ class ShippedMaskingTest {
         String line = probe.encode("Updating User : {\"password\":\"" + hash + "\"}");
 
         assertThat(line).doesNotContain(hash);
-        assertThat(line).contains(MaskingPatterns.BCRYPT_HASH_MASK);
+        assertThat(line).contains(MaskingPatterns.PASSWORD_HASH_MASK);
     }
 
     @Test
@@ -46,7 +46,7 @@ class ShippedMaskingTest {
         String line = probe.encode("Inserting RefreshToken : {\"token\":\"" + jwt + "\"}");
 
         assertThat(line).doesNotContain(jwt);
-        assertThat(line).contains(MaskingPatterns.JWT_MASK);
+        assertThat(line).contains(MaskingPatterns.TOKEN_MASK);
     }
 
     @Test

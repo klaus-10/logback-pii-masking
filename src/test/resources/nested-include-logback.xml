@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The layout this library deliberately does not use: pattern fragments pulled into the
+  decorator with a nested <include>. See NestedIncludeIsSilentlyIgnoredTest.
+-->
+<configuration>
+    <appender name="NESTED" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+                <defaultMask>[REDACTED]</defaultMask>
+                <include resource="nested-include-patterns.xml"/>
+            </jsonGeneratorDecorator>
+        </encoder>
+    </appender>
+    <root level="INFO"><appender-ref ref="NESTED"/></root>
+</configuration>

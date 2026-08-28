@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<included>
+    <valueMask>
+        <value>SECRET-[0-9]{4}</value>
+        <mask>[WOULD_BE_REDACTED]</mask>
+    </valueMask>
+</included>

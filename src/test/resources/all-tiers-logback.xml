@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every tier on, including the two that are opt-in. Used by the tier tests. -->
+<configuration>
+    <appender name="ALL_TIERS" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <jsonGeneratorDecorator class="io.github.klaus10.logmask.PiiMaskingDecorator">
+                <defaultMask>[REDACTED]</defaultMask>
+                <tier>CREDENTIALS</tier>
+                <tier>VENDOR_KEYS</tier>
+                <tier>PERSONAL</tier>
+                <tier>FINANCIAL</tier>
+                <tier>NETWORK</tier>
+            </jsonGeneratorDecorator>
+        </encoder>
+    </appender>
+    <root level="INFO"><appender-ref ref="ALL_TIERS"/></root>
+</configuration>

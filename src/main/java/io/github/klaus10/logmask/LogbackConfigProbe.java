@@ -140,10 +140,25 @@ public final class LogbackConfigProbe {
 
     /** The bytes this configuration would emit for an INFO line carrying {@code message}. */
     public String encode(String message) {
-        return encode(message, Level.INFO);
+        return encode(message, Level.INFO, Map.of());
+    }
+
+    /**
+     * As {@link #encode(String)}, with MDC entries.
+     *
+     * <p>MDC keys become JSON fields, so this is how masking by field name is exercised -
+     * a field is only maskable by name once it is a field, and a value interpolated into
+     * the message text is not one.
+     */
+    public String encode(String message, Map<String, String> mdc) {
+        return encode(message, Level.INFO, mdc);
     }
 
     public String encode(String message, Level level) {
+        return encode(message, level, Map.of());
+    }
+
+    public String encode(String message, Level level, Map<String, String> mdc) {
         LoggingEvent event = new LoggingEvent();
         event.setLoggerContext(context);
         event.setLoggerName("probe");
@@ -154,7 +169,7 @@ public final class LogbackConfigProbe {
         // them fails inside the encoder rather than in anything under test, which reads
         // as a broken test instead of the missing field it is.
         event.setThreadName("probe-thread");
-        event.setMDCPropertyMap(Map.of());
+        event.setMDCPropertyMap(Map.copyOf(mdc));
         return new String(encoder.encode(event), StandardCharsets.UTF_8);
     }
 }
