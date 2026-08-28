@@ -3,13 +3,14 @@
 <configuration>
     <appender name="ALL_TIERS" class="ch.qos.logback.core.ConsoleAppender">
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-            <jsonGeneratorDecorator class="io.github.klaus10.logmask.PiiMaskingDecorator">
+            <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
                 <defaultMask>[REDACTED]</defaultMask>
-                <tier>CREDENTIALS</tier>
-                <tier>VENDOR_KEYS</tier>
-                <tier>PERSONAL</tier>
-                <tier>FINANCIAL</tier>
-                <tier>NETWORK</tier>
+                <valueMasker class="io.github.klaus10.logmask.CredentialMasker"/>
+                <valueMasker class="io.github.klaus10.logmask.VendorKeyMasker"/>
+                <valueMasker class="io.github.klaus10.logmask.PersonalDataMasker"/>
+                <valueMasker class="io.github.klaus10.logmask.FinancialMasker"/>
+                <valueMasker class="io.github.klaus10.logmask.NetworkMasker"/>
+                <fieldMasker class="io.github.klaus10.logmask.SensitiveFieldNameMasker"/>
             </jsonGeneratorDecorator>
         </encoder>
     </appender>

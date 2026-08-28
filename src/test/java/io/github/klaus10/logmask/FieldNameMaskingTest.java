@@ -41,13 +41,23 @@ class FieldNameMaskingTest {
     }
 
     @Test
-    @DisplayName("it can be switched off")
+    @DisplayName("it is opt-in: a config that omits the masker does not get it")
     void isOptional() {
+        // credentials-only-logback.xml lists CredentialMasker and nothing else, which is
+        // the composition the whole design exists to allow.
         LogbackConfigProbe noFieldNames =
                 LogbackConfigProbe.forConfig("/credentials-only-logback.xml", "CREDS_ONLY");
 
         assertThat(noFieldNames.encode("login", java.util.Map.of("password", "hunter2")))
                 .contains("hunter2");
+    }
+
+    @Test
+    @DisplayName("a custom name list and mask can be supplied")
+    void acceptsItsOwnFieldNames() {
+        var masker = new SensitiveFieldNameMasker(java.util.List.of("patientId"), "[GONE]");
+
+        assertThat(masker).isNotNull();
     }
 
     @Test

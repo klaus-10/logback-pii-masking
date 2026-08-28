@@ -3,7 +3,7 @@
 Redact tokens, API keys, password hashes and personal data from Logback's JSON output —
 and, the part that matters, **test that your real config file actually does it**.
 
-36 value patterns across 5 tiers, ~50 field names, 83 tests.
+36 value patterns across 5 tiers, ~50 field names, 98 tests.
 
 Java 21 · Logback 1.5 · logstash-logback-encoder 8.0 · Apache-2.0
 
@@ -56,15 +56,23 @@ One line, with the default tiers:
 </root>
 ```
 
-Or on your own appender, choosing tiers and adding your own rules:
+Or compose it yourself. Each tier is a `ValueMasker`, registered through the extension
+point the encoder already provides — so this is the upstream decorator, configured the
+upstream way, and every part of its documentation applies unchanged:
 
 ```xml
 <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-    <jsonGeneratorDecorator class="io.github.klaus10.logmask.PiiMaskingDecorator">
-        <tier>CREDENTIALS</tier>
-        <tier>VENDOR_KEYS</tier>
-        <tier>PERSONAL</tier>
-        <tier>FINANCIAL</tier>
+    <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+        <defaultMask>[REDACTED]</defaultMask>
+
+        <valueMasker class="io.github.klaus10.logmask.CredentialMasker"/>
+        <valueMasker class="io.github.klaus10.logmask.VendorKeyMasker"/>
+        <valueMasker class="io.github.klaus10.logmask.PersonalDataMasker"/>
+        <valueMasker class="io.github.klaus10.logmask.FinancialMasker"/>
+
+        <fieldMasker class="io.github.klaus10.logmask.SensitiveFieldNameMasker"/>
+
+        <!-- your own, alongside -->
         <path>myOwnSensitiveField</path>
         <valueMask>
             <value>PATIENT-[0-9]{6}</value>
@@ -74,8 +82,13 @@ Or on your own appender, choosing tiers and adding your own rules:
 </encoder>
 ```
 
-Naming any tier replaces the defaults rather than adding to them. A misspelled tier is
-reported as an ERROR in logback's status output rather than silently disabling itself.
+Nothing here subclasses anything of upstream's. An earlier version did — it extended
+`MaskingJsonGeneratorDecorator` and overrode `start()` to register patterns before calling
+`super`. That worked, but it assumed the superclass compiles its patterns *during*
+`start()` and not before, which no part of the upstream API promises. A release that
+validated earlier would have left the decorator in place, masking nothing, silently. That
+is the exact failure this library exists to catch, so it had no business being in the
+library.
 
 ## Tiers
 
@@ -106,7 +119,8 @@ having to recognise what is inside it.
 It catches what no pattern can. `hunter2` has no structure; nothing in the pattern set
 will ever match it. Its field name is the only thing that saves it.
 
-Turn it off with `<maskCommonFieldNames>false</maskCommonFieldNames>`.
+It is opt-in like everything else: omit the `<fieldMasker>` line and you do not get it.
+`new SensitiveFieldNameMasker(names, mask)` takes your own list if the defaults do not fit.
 
 ### What keeps a set this large usable
 
